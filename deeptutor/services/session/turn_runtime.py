@@ -14,7 +14,8 @@ from typing import Any
 
 from deeptutor.core.stream import StreamEvent, StreamEventType
 from deeptutor.services.path_service import get_path_service
-from deeptutor.services.session.sqlite_store import SQLiteSessionStore, get_sqlite_session_store
+
+from .store import SessionStore, get_session_store
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ def _format_question_bank_entry(entry: dict[str, Any]) -> str:
 
 
 async def _build_question_bank_context(
-    store: SQLiteSessionStore,
+    store: SessionStore,
     entry_ids: list[Any],
 ) -> str:
     """Fetch the requested Question Bank entries and render them as context."""
@@ -163,6 +164,21 @@ def _extract_regenerate_flag(config: dict[str, Any] | None) -> bool:
     if isinstance(raw, str):
         return raw.strip().lower() in {"true", "1", "yes"}
     return bool(raw)
+
+
+def _as_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return list(value)
+    if isinstance(value, (tuple, set)):
+        return list(value)
+    if isinstance(value, (str, bytes)):
+        return [value] if value else []
+    try:
+        return list(value)
+    except TypeError:
+        return [value]
 
 
 def _format_followup_question_context(context: dict[str, Any], language: str = "en") -> str:
@@ -273,8 +289,8 @@ class _TurnExecution:
 class TurnRuntimeManager:
     """Run one turn in the background and multiplex persisted/live events."""
 
-    def __init__(self, store: SQLiteSessionStore | None = None) -> None:
-        self.store = store or get_sqlite_session_store()
+    def __init__(self, store: SessionStore | None = None) -> None:
+        self.store = store or get_session_store()
         self._lock = asyncio.Lock()
         self._executions: dict[str, _TurnExecution] = {}
 
@@ -392,12 +408,12 @@ class TurnRuntimeManager:
             or preferences.get("capability")
             or "chat"
         )
-        tools = list(
+        tools = _as_list(
             overrides.get("tools")
             if overrides.get("tools") is not None
             else preferences.get("tools") or []
         )
-        knowledge_bases = list(
+        knowledge_bases = _as_list(
             overrides.get("knowledge_bases")
             if overrides.get("knowledge_bases") is not None
             else preferences.get("knowledge_bases") or []
@@ -423,12 +439,12 @@ class TurnRuntimeManager:
             "knowledge_bases": knowledge_bases,
             "language": language,
             "attachments": list(last_user.get("attachments") or []),
-            "notebook_references": list(
+            "notebook_references": _as_list(
                 overrides.get("notebook_references")
                 if overrides.get("notebook_references") is not None
                 else preferences.get("notebook_references") or []
             ),
-            "history_references": list(
+            "history_references": _as_list(
                 overrides.get("history_references")
                 if overrides.get("history_references") is not None
                 else preferences.get("history_references") or []
@@ -600,9 +616,7 @@ class TurnRuntimeManager:
 
             from deeptutor.utils.document_extractor import extract_documents_from_records
 
-            document_texts, attachment_records = extract_documents_from_records(
-                attachment_records
-            )
+            document_texts, attachment_records = extract_documents_from_records(attachment_records)
             attachments = [
                 Attachment(
                     type=r.get("type", "file"),
@@ -891,7 +905,7 @@ class TurnRuntimeManager:
                     for subscriber in current.subscribers:
                         with contextlib.suppress(asyncio.QueueFull):
                             subscriber.queue.put_nowait(None)
-                    self._executions.pop(turn_id, None)
+                    self._executions.pop(turn_id)
 
     async def _persist_and_publish(
         self,
@@ -945,7 +959,9 @@ def get_turn_runtime_manager() -> TurnRuntimeManager:
     global _runtime_instance
     if _runtime_instance is None:
         _runtime_instance = TurnRuntimeManager()
-    return _runtime_instance
+    runtime = _runtime_instance
+    assert runtime is not None
+    return runtime
 
 
 __all__ = ["TurnRuntimeManager", "get_turn_runtime_manager"]

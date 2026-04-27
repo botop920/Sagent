@@ -9,7 +9,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from deeptutor.services.session import get_sqlite_session_store
+from deeptutor.services.session import get_session_store
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class UpsertEntryRequest(BaseModel):
 
 @router.post("/entries/upsert")
 async def upsert_single_entry(payload: UpsertEntryRequest):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     try:
         await store.upsert_notebook_entries(payload.session_id, [payload.model_dump()])
     except ValueError as e:
@@ -105,7 +105,7 @@ async def list_entries(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> NotebookEntryListResponse:
-    store = get_sqlite_session_store()
+    store = get_session_store()
     result = await store.list_notebook_entries(
         category_id=category_id,
         bookmarked=bookmarked,
@@ -121,7 +121,7 @@ async def list_entries(
 
 @router.get("/entries/lookup/by-question")
 async def lookup_entry(session_id: str = Query(...), question_id: str = Query(...)):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     entry = await store.find_notebook_entry(session_id, question_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -130,7 +130,7 @@ async def lookup_entry(session_id: str = Query(...), question_id: str = Query(..
 
 @router.get("/entries/{entry_id}", response_model=NotebookEntryItem)
 async def get_entry(entry_id: int) -> NotebookEntryItem:
-    store = get_sqlite_session_store()
+    store = get_session_store()
     entry = await store.get_notebook_entry(entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -139,7 +139,7 @@ async def get_entry(entry_id: int) -> NotebookEntryItem:
 
 @router.patch("/entries/{entry_id}")
 async def update_entry(entry_id: int, payload: EntryUpdateRequest):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     updates = payload.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -151,7 +151,7 @@ async def update_entry(entry_id: int, payload: EntryUpdateRequest):
 
 @router.delete("/entries/{entry_id}")
 async def delete_entry(entry_id: int):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     deleted = await store.delete_notebook_entry(entry_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -163,7 +163,7 @@ async def delete_entry(entry_id: int):
 
 @router.post("/entries/{entry_id}/categories")
 async def add_entry_to_category(entry_id: int, payload: CategoryAddRequest):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     entry = await store.get_notebook_entry(entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -175,7 +175,7 @@ async def add_entry_to_category(entry_id: int, payload: CategoryAddRequest):
 
 @router.delete("/entries/{entry_id}/categories/{category_id}")
 async def remove_entry_from_category(entry_id: int, category_id: int):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     removed = await store.remove_entry_from_category(entry_id, category_id)
     if not removed:
         raise HTTPException(status_code=404, detail="Link not found")
@@ -187,13 +187,13 @@ async def remove_entry_from_category(entry_id: int, category_id: int):
 
 @router.get("/categories", response_model=list[CategoryItem])
 async def list_categories():
-    store = get_sqlite_session_store()
+    store = get_session_store()
     return await store.list_categories()
 
 
 @router.post("/categories", response_model=CategoryItem, status_code=201)
 async def create_category(payload: CategoryCreateRequest):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     try:
         return await store.create_category(payload.name)
     except Exception:
@@ -202,7 +202,7 @@ async def create_category(payload: CategoryCreateRequest):
 
 @router.patch("/categories/{category_id}")
 async def rename_category(category_id: int, payload: CategoryRenameRequest):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     updated = await store.rename_category(category_id, payload.name)
     if not updated:
         raise HTTPException(status_code=404, detail="Category not found")
@@ -211,7 +211,7 @@ async def rename_category(category_id: int, payload: CategoryRenameRequest):
 
 @router.delete("/categories/{category_id}")
 async def delete_category(category_id: int):
-    store = get_sqlite_session_store()
+    store = get_session_store()
     deleted = await store.delete_category(category_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Category not found")

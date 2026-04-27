@@ -16,6 +16,8 @@ import uuid
 
 from deeptutor.services.path_service import get_path_service
 
+from .store import get_session_store, register_session_store_backend
+
 
 def _json_dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
@@ -1142,14 +1144,16 @@ class SQLiteSessionStore:
         return await self._run(self._get_entry_categories_sync, entry_id)
 
 
-_instance: SQLiteSessionStore | None = None
+def get_sqlite_session_store(db_path: Path | None = None) -> SQLiteSessionStore:
+    if db_path is None:
+        store = get_session_store("sqlite")
+    else:
+        store = SQLiteSessionStore(db_path=db_path)
+    assert isinstance(store, SQLiteSessionStore)
+    return store
 
 
-def get_sqlite_session_store() -> SQLiteSessionStore:
-    global _instance
-    if _instance is None:
-        _instance = SQLiteSessionStore()
-    return _instance
+register_session_store_backend("sqlite", SQLiteSessionStore)
 
 
 __all__ = ["SQLiteSessionStore", "get_sqlite_session_store"]

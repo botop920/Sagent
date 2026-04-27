@@ -18,7 +18,7 @@ from typing import Literal
 
 from deeptutor.services.llm import stream as llm_stream
 from deeptutor.services.path_service import PathService, get_path_service
-from deeptutor.services.session.sqlite_store import SQLiteSessionStore, get_sqlite_session_store
+from deeptutor.services.session import SessionStore, get_session_store
 
 MemoryFile = Literal["summary", "profile"]
 MEMORY_FILES: list[MemoryFile] = ["summary", "profile"]
@@ -52,10 +52,10 @@ class MemoryService:
     def __init__(
         self,
         path_service: PathService | None = None,
-        store: SQLiteSessionStore | None = None,
+        store: SessionStore | None = None,
     ) -> None:
         self._path_service = path_service or get_path_service()
-        self._store = store or get_sqlite_session_store()
+        self._store = store or get_session_store()
         self._migrate_legacy()
 
     @property
@@ -384,7 +384,9 @@ def get_memory_service() -> MemoryService:
     global _memory_service
     if _memory_service is None:
         _memory_service = MemoryService()
-    return _memory_service
+    service = _memory_service
+    assert service is not None
+    return service
 
 
 __all__ = [

@@ -57,9 +57,8 @@ export default function FilePreviewDrawer({
 
   // Latch the most recently shown source so the body keeps rendering during
   // the slide-out transition.
-  const [renderedSource, setRenderedSource] = useState<FilePreviewSource | null>(
-    null,
-  );
+  const [renderedSource, setRenderedSource] =
+    useState<FilePreviewSource | null>(null);
   // The HEAVY preview body (markdown / syntax-highlight) is gated on this
   // flag and only mounts AFTER the slide-in finishes. The chat-page's
   // padding-right transition lives on the main thread, and so does
@@ -148,14 +147,16 @@ export default function FilePreviewDrawer({
   const filename = renderedSource?.filename || t("Attachment");
   const spec = docIconFor(filename);
   const HeaderIcon = spec.Icon;
-  const sizeLabel = renderedSource?.size ? formatBytes(renderedSource.size) : "";
+  const sizeLabel = renderedSource?.size
+    ? formatBytes(renderedSource.size)
+    : "";
 
   return (
     <div
       role="dialog"
       aria-hidden={!visible}
       aria-label={t("File preview: {{name}}", { name: filename })}
-      className={`fixed right-0 top-0 z-[90] flex h-full w-[min(560px,92vw)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-2xl transition-transform ease-out ${
+      className={`fixed right-0 top-0 z-[90] flex h-[100dvh] w-full flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-2xl transition-transform ease-out sm:w-[min(560px,92vw)] ${
         visible ? "translate-x-0" : "translate-x-full"
       }`}
       style={{
